@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cymatics Lab</title>
+<style>
+:root{--bg:#0b1220;--panel:#121b2e;--line:#22314d;--tx:#d8e3f5;--mu:#8aa0c2;--ac:#38d0f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Georgia,serif}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 8px;color:var(--ac)}
+header{padding:12px 16px;border-bottom:1px solid var(--line)}header small{color:var(--mu)}
+main{display:grid;grid-template-columns:260px 1fr 260px;gap:10px;padding:10px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px}
+label{display:block;margin:6px 0 2px;color:var(--mu);font-size:12px}
+input,select,button{width:100%;background:#0d1626;color:var(--tx);border:1px solid var(--line);border-radius:4px;padding:5px;font:inherit}
+input[type=range]{padding:0}button{cursor:pointer;background:#16314f}button:hover{border-color:var(--ac)}
+.r{display:flex;gap:6px}.r>*{flex:1}
+canvas{width:100%;display:block;border-radius:4px;background:#000}
+#fd{font-size:28px;color:#fff}table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{padding:2px 4px;border-bottom:1px solid var(--line);text-align:left}tr.m{cursor:pointer}tr.m:hover{background:#16314f}
+.w{color:#f0b060;font-size:12px}.s{font-size:12px;color:var(--mu)}
+</style></head><body>
+<header><h1>CYMATICS LAB</h1><small>Explore the hidden geometry of sound.</small></header>
+<div id="err" role="alert" style="display:none;margin:8px 10px;padding:8px;border:1px solid #553;border-radius:4px;background:#1a1a22"></div>
+<main>
+<section class="p">
+<h2>Plate</h2><div id="stat" class="s" aria-live="polite"></div>
+<label>Experiment preset</label><select id="pre"></select>
+<label>Boundary condition (all edges)</label><select id="bc"><option value="free">Free</option><option value="ss">Simply supported</option><option value="cl">Clamped</option><option value="fc">Free edges, center-supported (classic Chladni)</option></select>
+<label>Material</label><select id="mat"></select>
+<div class="r"><div><label>Width mm</label><input id="W" type="number" value="200" min="50" max="600"></div><div><label>Length mm</label><input id="L" type="number" value="200" min="50" max="600"></div><div><label>Thick mm</label><input id="H" type="number" value="1" step="0.1" min="0.2" max="10"></div></div>
+<label>Damping ratio ζ: <span id="zv"></span></label><input id="z" type="range" min="-4" max="-1.3" step="0.05" value="-2">
+<h2 style="margin-top:12px">Substance</h2>
+<select id="sub"></select>
+<label>Particle count</label><input id="pn" type="range" min="1000" max="14000" step="500" value="7000">
+<label>Pattern formation speed: <b id="spv"></b></label><input id="spd" type="range" min="0.02" max="1.5" step="0.01" value="0.12">
+<label>Drive force amplitude: <b id="stv"></b></label><input id="str" type="range" min="-2" max="0.7" step="0.05" value="-0.7">
+<label>Excitation x: <b id="exv"></b></label><input id="ex" type="range" min="0.05" max="0.95" step="0.01" value="0.5">
+<label>Excitation y: <b id="eyv"></b></label><input id="ey" type="range" min="0.05" max="0.95" step="0.01" value="0.5">
+<div class="r" style="margin-top:8px"><button id="rst">Reset sand</button><button id="exp">Save PNG</button></div>
+</section>
+<section class="p">
+<canvas id="cv" width="640" height="640"></canvas>
+<div class="r" style="margin-top:6px"><select id="view"><option value="lab">Lab view</option><option value="heat">Vibration heatmap</option><option value="both">Heatmap + particles</option><option value="disp">Plate motion (slow motion) + particles</option></select></div>
+<h2 style="margin-top:10px">Frequency response (click to set frequency)</h2>
+<canvas id="gr" width="640" height="150"></canvas>
+<h2 style="margin-top:10px">Why does this pattern form?</h2>
+<div id="why" class="s"></div>
+</section>
+<section class="p">
+<h2>Tone generator</h2>
+<div id="fd">440 Hz</div><div id="nt" class="s"></div>
+<label>Frequency (Hz)</label><input id="fn" type="number" min="20" max="20000" value="440">
+<input id="fs" type="range" min="0" max="1" step="0.0005">
+<div class="r" style="margin-top:4px"><button id="pv">◀</button><button id="sn">Snap</button><button id="nx">▶</button></div>
+<div class="r" style="margin-top:4px"><button data-f="50">50</button><button data-f="200">200</button><button data-f="1000">1k</button><button data-f="4000">4k</button></div>
+<label>Waveform</label><select id="wv"><option>sine</option><option>square</option><option>triangle</option><option>sawtooth</option></select>
+<label>Volume</label><input id="vol" type="range" min="0" max="0.5" step="0.01" value="0.1">
+<button id="play" style="margin-top:6px">Play tone</button>
+<p class="w">Start quiet; avoid long loud tones. Your device speaker does not physically drive a metal plate. The plate is a separate mathematical model driven at the same frequency.</p>
+<h2>Measurements</h2><div id="meas" class="s"></div>
+<h2 style="margin-top:8px">Sweep</h2>
+<div class="r"><input id="s0" type="number" value="50"><input id="s1" type="number" value="3000"><input id="st" type="number" value="30"></div>
+<div class="s">start Hz, end Hz, seconds</div><button id="sw">Start sweep</button>
+<h2 style="margin-top:8px">Natural frequencies (click)</h2><table id="tb"></table>
+</section>
+</main>
+<section class="p" style="margin:0 10px 10px"><h2>Method and limits</h2><div class="s" id="doc"></div></section>
+<script>
+const $=i=>document.getElementById(i),PI=Math.PI,G=96,NM=40;let M=8;
+const MATS={"Mild steel":[200e9,7850,.29,.0015],"Stainless steel":[193e9,8000,.30,.001],"Aluminum":[69e9,2700,.33,.0008],"Brass":[100e9,8500,.34,.002],"Copper":[117e9,8960,.34,.002],"Glass":[70e9,2500,.22,.0015],"Acrylic":[3.2e9,1180,.37,.02]};
+const SUBS={"Fine sand":["#d8c79a",1.3,1],"Coarse sand":["#c4a46c",2.4,.6],"Table salt":["#f4f4f0",2,.8],"Black powder (visual preset)":["#1b1b1b",1.2,1],"Fine metallic particles":["#9fb6cc",1.3,.9],"Colored microbeads":["#e0508a",2.2,.7]};
+const PRE={"Square steel plate":{mat:"Mild steel",bc:"free",W:200,L:200,H:1,mode:3},"Square aluminum plate (free)":{mat:"Aluminum",bc:"free",W:200,L:200,H:1.5,mode:6},"Rectangular brass plate":{mat:"Brass",bc:"free",W:300,L:200,H:1,mode:5},"Clamped steel plate":{mat:"Mild steel",bc:"cl",W:200,L:200,H:1,mode:4},"Classic Chladni plate (center-supported)":{mat:"Brass",bc:"fc",W:200,L:200,H:1,mode:3,ex:.12,ey:.5},"Simply supported glass":{mat:"Glass",bc:"ss",W:200,L:200,H:2,mode:3}};
+for(const k in MATS)$("mat").add(new Option(k));for(const k in SUBS)$("sub").add(new Option(k));$("pre").add(new Option("— choose —"));for(const k in PRE)$("pre").add(new Option(k));
+/* ---- beam functions on s in [0,1] ---- */
+const BET=[];for(let k=0;k<16;k++){let b=(k+1.5)*PI;for(let it=0;it<40;it++){const ch=Math.cosh(b),f=Math.cos(b)*ch-1,d=-Math.sin(b)*ch+Math.cos(b)*Math.sinh(b),nb=b-f/d;if(Math.abs(nb-b)<1e-14){b=nb;break}b=nb}BET.push(b)}
+const BCC={};function bcon(k){if(BCC[k])return BCC[k];const b=BET[k],E=Math.exp(-b),D=1-E*E-2*Math.sin(b)*E,sg=(1+E*E-2*Math.cos(b)*E)/D;return BCC[k]={b,sg,U:2*(Math.cos(b)-Math.sin(b)-E)/D,v:1+sg}}
+function raw(bc,i,s){if(bc=="ss"){const k=(i+1)*PI;return[Math.sin(k*s),k*Math.cos(k*s),-k*k*Math.sin(k*s)]}
+let c=1,k=i;if(bc=="free"){if(i==0)return[1,0,0];if(i==1)return[2*s-1,2,0];k=i-2}else c=-1;
+const {b,sg,U,v}=bcon(k),a=b*s,ea=Math.exp(a-b),eb=Math.exp(-a),P=(U*ea+v*eb)/2,Q=(U*ea-v*eb)/2,co=Math.cos(a),si=Math.sin(a);
+return[P+c*(co-sg*si),b*(Q-c*(si+sg*co)),b*b*(P-c*(co-sg*si))]}
+const NQ=1000,SW=q=>(q==0||q==NQ)?1:(q%2?4:2); /* composite Simpson weights, 1/(3NQ) applied below */
+const NR={};function nr(bc,i){const k=bc+i;if(!NR[k]){let t=0;for(let q=0;q<=NQ;q++){const v=raw(bc,i,q/NQ)[0];t+=SW(q)*v*v/(3*NQ)}NR[k]=1/Math.sqrt(t)}return NR[k]}
+const B=(bc,i,s)=>raw(bc,i,s).map(x=>x*nr(bc,i));
+function tab(bc,Ln){const Q=NQ,v=[],d=[],e=[];for(let i=0;i<M;i++){v.push([]);d.push([]);e.push([]);for(let q=0;q<=Q;q++){const r=B(bc,i,q/Q);v[i].push(r[0]);d[i].push(r[1]);e[i].push(r[2])}}
+const m=()=>Array.from({length:M},()=>new Float64Array(M)),T={A0:m(),A1:m(),A2:m(),A20:m()};
+for(let i=0;i<M;i++)for(let k=0;k<M;k++){let a=0,b=0,c=0,f=0;for(let q=0;q<=Q;q++){const w=SW(q)/(3*Q);a+=w*v[i][q]*v[k][q];b+=w*d[i][q]*d[k][q];c+=w*e[i][q]*e[k][q];f+=w*e[i][q]*v[k][q]}
+T.A0[i][k]=Ln*a;T.A1[i][k]=b/Ln;T.A2[i][k]=c/Ln**3;T.A20[i][k]=f/Ln}return T}
+/* ---- Ritz solver: generalized eigenproblem K c = w^2 M c ---- */
+function jacobi(A,n){const V=Array.from({length:n},(_,i)=>{const r=new Float64Array(n);r[i]=1;return r});
+for(let sw=0;sw<40;sw++){let off=0,fr=0;for(let p=0;p<n;p++)for(let q=0;q<n;q++){fr+=A[p][q]**2;if(p!=q)off+=A[p][q]**2}if(off<1e-22*fr)break;
+for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){const apq=A[p][q];if(Math.abs(apq)<1e-300)continue;const th=(A[q][q]-A[p][p])/(2*apq),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+for(let k=0;k<n;k++){const x=A[k][p],y=A[k][q];A[k][p]=c*x-s*y;A[k][q]=s*x+c*y}
+for(let k=0;k<n;k++){const x=A[p][k],y=A[q][k];A[p][k]=c*x-s*y;A[q][k]=s*x+c*y}
+for(let k=0;k<n;k++){const x=V[k][p],y=V[k][q];V[k][p]=c*x-s*y;V[k][q]=s*x+c*y}}}
+return{w:A.map((r,i)=>r[i]),V}}
+function solve(P){const bs=P.bc=="fc"?"free":P.bc,n0=M*M,D=P.E*P.h**3/(12*(1-P.nu**2)),mr=P.rho*P.h,X=tab(bs,P.Lx),Y=tab(bs,P.Ly),K0=[],M0=[];
+for(let a=0;a<n0;a++){K0.push(new Float64Array(n0));M0.push(new Float64Array(n0))}
+for(let i=0;i<M;i++)for(let j=0;j<M;j++)for(let k=0;k<M;k++)for(let l=0;l<M;l++){const r=i*M+j,c=k*M+l;
+K0[r][c]=D*(X.A2[i][k]*Y.A0[j][l]+X.A0[i][k]*Y.A2[j][l]+P.nu*(X.A20[i][k]*Y.A20[l][j]+X.A20[k][i]*Y.A20[j][l])+2*(1-P.nu)*X.A1[i][k]*Y.A1[j][l]);
+M0[r][c]=mr*X.A0[i][k]*Y.A0[j][l]}
+let K=K0,Mm=M0,n=n0,expand=y=>y;
+if(P.bc=="fc"){/* free edges + w(centre)=0: eliminate one coefficient via the constraint sum c_ij Xi(.5)Yj(.5)=0 */const g=new Float64Array(n0);for(let i=0;i<M;i++)for(let j=0;j<M;j++)g[i*M+j]=B("free",i,.5)[0]*B("free",j,.5)[0];let p=0;for(let i=1;i<n0;i++)if(Math.abs(g[i])>Math.abs(g[p]))p=i;
+const id=[];for(let i=0;i<n0;i++)if(i!==p)id.push(i);n=n0-1;
+const red=A0=>{const R=[];for(let a=0;a<n;a++){const ja=id[a],ra=new Float64Array(n);for(let b=0;b<n;b++){const jb=id[b];ra[b]=A0[ja][jb]-(g[jb]/g[p])*A0[ja][p]-(g[ja]/g[p])*A0[p][jb]+(g[ja]*g[jb]/(g[p]*g[p]))*A0[p][p]}R.push(ra)}return R};
+K=red(K0);Mm=red(M0);expand=y=>{const c=new Float64Array(n0);let s=0;for(let a=0;a<n;a++){c[id[a]]=y[a];s+=g[id[a]]*y[a]}c[p]=-s/g[p];return c}}
+const Lc=Array.from({length:n},()=>new Float64Array(n));
+for(let i=0;i<n;i++)for(let j=0;j<=i;j++){let s=Mm[i][j];for(let k=0;k<j;k++)s-=Lc[i][k]*Lc[j][k];Lc[i][j]=i==j?Math.sqrt(s):s/Lc[j][j]}
+const fw=b=>{const y=new Float64Array(n);for(let i=0;i<n;i++){let s=b[i];for(let k=0;k<i;k++)s-=Lc[i][k]*y[k];y[i]=s/Lc[i][i]}return y},
+bw=b=>{const x=new Float64Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let k=i+1;k<n;k++)s-=Lc[k][i]*x[k];x[i]=s/Lc[i][i]}return x};
+const Xm=[];for(let c=0;c<n;c++)Xm.push(fw(K.map(r=>r[c])));/* Xm[c]=Linv*K[:,c] */
+const C=[];for(let i=0;i<n;i++)C.push(new Float64Array(n));
+for(let i=0;i<n;i++){const col=fw(Xm.map(r=>r[i]));for(let j=0;j<n;j++)C[j][i]=col[j]}
+for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=(C[i][j]+C[j][i])/2;C[i][j]=C[j][i]=a}
+const nrig=P.bc=="free"?3:P.bc=="fc"?2:0,{w,V}=jacobi(C,n),idx=w.map((_,i)=>i).sort((a,b)=>w[a]-w[b]).slice(nrig),out=[];
+window.LAST={w:Array.from(idx,i=>w[i]),wall:w.slice().sort((a,b)=>a-b),K,Mm,nrigid:nrig};for(const id of idx.slice(0,NM)){const y=new Float64Array(n);for(let r=0;r<n;r++)y[r]=V[r][id];out.push({w:Math.sqrt(Math.max(w[id],0)),c:expand(bw(y))})}
+return{modes:out,D}}
+/* ---- state ---- */
+const G0=9.80665,fin=Number.isFinite,FN=()=>10**(+$("str").value); /* drive force amplitude in newtons */
+const S={modes:[],fld:[],mr:[],f:440,A:new Float32Array(G*G),R:new Float32Array(G*G),I:new Float32Array(G*G),ampMax:0,aRms:0,mA:1,curve:[],part:null,sweep:null,play:false,strong:[],fcap:0,aMax:0,rr:0,ratio:1,cp:[],P:{Lx:.2,Ly:.2,bc:"free"}};
+function showErr(t,warn){const e=$("err");e.textContent=t||"";e.style.display=t?"block":"none";e.style.color=warn?"#f0b060":"#ff8a8a"}
+function Mfor(a){return a<=2?8:a<=3.5?10:12}
+function readParams(){const g=i=>String($(i).value).trim()===""?NaN:Number(String($(i).value).replace(",",".")),W=g("W"),L=g("L"),H=g("H"),m=MATS[$("mat").value];
+if(!m)return{err:"Unknown material."};if(![W,L,H].every(fin))return{err:"Width, length and thickness must be valid numbers."};
+if(W<50||W>600||L<50||L>600)return{err:"Width and length must be between 50 and 600 mm."};if(H<.2||H>10)return{err:"Thickness must be between 0.2 and 10 mm."};
+const asp=Math.max(W/L,L/W);if(asp>5)return{err:"Aspect ratio above 5:1 is not supported (the Ritz basis loses accuracy)."};
+const th=H/Math.min(W,L);if(th>=.2)return{err:"Thickness is 1/5 of the smaller side or more. Thin-plate theory is invalid here."};
+return{P:{E:m[0],rho:m[1],nu:m[2],h:H/1e3,Lx:W/1e3,Ly:L/1e3,bc:$("bc").value,asp},warn:th>.05?"Warning: thickness above 1/20 of the smaller side. Thin-plate theory overestimates frequencies here (shear and rotary inertia are not modeled).":""}}
+function modeField(bc,c){const F=new Float32Array(G*G),XT=[];for(let i=0;i<M;i++){XT.push([]);for(let a=0;a<G;a++)XT[i].push(B(bc,i,(a+.5)/G)[0])}
+for(let i=0;i<M;i++){const T=new Float64Array(G);for(let j=0;j<M;j++){const cc=c[i*M+j];if(cc)for(let b=0;b<G;b++)T[b]+=cc*XT[j][b]}
+for(let b=0;b<G;b++)for(let a=0;a<G;a++)F[b*G+a]+=XT[i][a]*T[b]}return F}
+function rebuild(){const r=readParams();if(r.err){showErr(r.err);return false}
+const P=r.P;M=Mfor(P.asp);let R;try{R=solve(P)}catch(e){showErr("Solver failed: "+e.message);return false}
+if(!R.modes.length||!R.modes.every(m=>fin(m.w)&&m.w>0)){showErr("Solver returned invalid frequencies for these settings; they were not applied.");return false}
+showErr(r.warn,true);S.P=P;S.modes=R.modes;S.fld=R.modes.map(m=>modeField(P.bc=="fc"?"free":P.bc,m.c));
+S.mr=S.fld.map(F=>{let mx=0,sm=0;for(let k=0;k<F.length;k++){const a=F[k]*F[k];sm+=a;if(a>mx)mx=a}return Math.sqrt(mx/(sm/F.length||1e-30))});
+const nat=S.modes.map(m=>m.w/(2*PI));
+let t="<tr><th>#</th><th>f (Hz)</th></tr>";nat.slice(0,14).forEach((f,i)=>t+=`<tr class="m" data-f="${f}"><td>${i+1}</td><td>${f.toFixed(1)}</td></tr>`);$("tb").innerHTML=t;
+document.querySelectorAll("tr.m").forEach(r=>r.onclick=()=>setF(+r.dataset.f));
+S.fcap=nat[nat.length-1];S.fmax=Math.min(20000,S.fcap*1.02);couple();return true}
+const zeta=()=>10**(+$("z").value);
+function rmsAt(f,cp){const w=2*PI*f,z=zeta();let s=0;S.modes.forEach((m,n)=>{const d1=m.w*m.w-w*w,d2=2*z*m.w*w;s+=cp[n]**2/(d1*d1+d2*d2)});return Math.sqrt(s/S.mA)} /* RMS displacement (m) per newton: modes are mass-normalised (SI), so sum|a_n|^2/(rho h A) */
+function couple(){$("exv").textContent=(+$("ex").value).toFixed(2);$("eyv").textContent=(+$("ey").value).toFixed(2);$("stv").textContent=FN().toPrecision(2)+" N";if(!S.modes.length)return;
+const ex=+$("ex").value,ey=+$("ey").value,fx=Math.min(G-1.001,Math.max(0,ex*G-.5)),fy=Math.min(G-1.001,Math.max(0,ey*G-.5)),x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0;S.cp=S.fld.map(F=>{const k=y0*G+x0;return F[k]*(1-tx)*(1-ty)+F[k+1]*tx*(1-ty)+F[k+G]*(1-tx)*ty+F[k+G+1]*tx*ty});
+S.mA=S.P.rho*S.P.h*S.P.Lx*S.P.Ly;S.curve=[];for(let i=0;i<=1500;i++){const f=20*(S.fmax/20)**(i/1500);S.curve.push([f,rmsAt(f,S.cp)*(2*PI*f)**2/G0])}
+const F=FN(),o=[];S.modes.forEach((m,n)=>{const f=m.w/2/PI,a=F*rmsAt(f,S.cp)*(2*PI*f)**2/G0*S.mr[n];if(a>2&&(!o.length||f>o[o.length-1]*1.001))o.push(f)});S.strong=o;
+field();graph()}
+function field(){if(!S.modes.length||!fin(S.f))return;const w=2*PI*S.f,z=zeta(),F=FN(),R=S.R,I=S.I,N=G*G;R.fill(0);I.fill(0);
+S.modes.forEach((m,n)=>{const d1=m.w*m.w-w*w,d2=2*z*m.w*w,q=d1*d1+d2*d2,ar=F*S.cp[n]*d1/q,ai=-F*S.cp[n]*d2/q,Fm=S.fld[n];if(!ar&&!ai)return;for(let k=0;k<N;k++){R[k]+=ar*Fm[k];I[k]+=ai*Fm[k]}});
+let mx=1e-300,sm=0;for(let k=0;k<N;k++){const a=R[k]*R[k]+I[k]*I[k];S.A[k]=a;sm+=a;if(a>mx)mx=a}
+S.ratio=Math.sqrt(mx/(sm/N||1e-300));S.ampMax=Math.sqrt(mx);for(let k=0;k<N;k++)S.A[k]/=mx;
+S.aRms=F*rmsAt(S.f,S.cp)*w*w/G0;S.aMax=w*w*S.ampMax/G0;info()}
+/* ---- particles: random hops, only where local acceleration exceeds lift-off ---- */
+function seed(){const n=+$("pn").value;S.part=new Float32Array(n*2);for(let i=0;i<S.part.length;i++)S.part[i]=Math.random()}
+function step(){if(!S.play||S.f>S.fcap||!S.part)return;const sb=SUBS[$("sub").value],gth=1/sb[2],aM=S.aMax;if(!(aM>gth))return;
+const p=S.part,A=S.A,P=S.P,Lm=Math.min(P.Lx,P.Ly),kx=Lm/P.Lx,ky=Lm/P.Ly,cl=(v,lo,hi)=>v<lo?lo:v>hi?hi:v;
+const sp=.05*(+$("spd").value/1);for(let rep=0;rep<3;rep++)for(let i=0;i<p.length;i+=2){const fx=p[i]*G-.5,fy=p[i+1]*G-.5,x0=cl(Math.floor(fx),0,G-2),y0=cl(Math.floor(fy),0,G-2),tx=cl(fx-x0,0,1),ty=cl(fy-y0,0,1),k=y0*G+x0,
+a=A[k]*(1-tx)*(1-ty)+A[k+1]*tx*(1-ty)+A[k+G]*(1-tx)*ty+A[k+G+1]*tx*ty,al=aM*Math.sqrt(a);if(al<=gth)continue;
+const s=sp*(.25+Math.sqrt(al/gth-1));let x=p[i]+s*(Math.random()+Math.random()-1)*kx,y=p[i+1]+s*(Math.random()+Math.random()-1)*ky;
+x=x<0?-x:x>1?2-x:x;y=y<0?-y:y>1?2-y:y;p[i]=cl(x,0,1);p[i+1]=cl(y,0,1)}}
+function bilA(x,y){const cl=(v,lo,hi)=>v<lo?lo:v>hi?hi:v,fx=x*G-.5,fy=y*G-.5,x0=cl(Math.floor(fx),0,G-2),y0=cl(Math.floor(fy),0,G-2),tx=cl(fx-x0,0,1),ty=cl(fy-y0,0,1),k=y0*G+x0,A=S.A;return A[k]*(1-tx)*(1-ty)+A[k+1]*tx*(1-ty)+A[k+G]*(1-tx)*ty+A[k+G+1]*tx*ty} /* same interpolation the particle step uses; exposed for tests */
+/* ---- drawing ---- */
+const cv=$("cv"),cx=cv.getContext("2d"),hm=document.createElement("canvas");hm.width=hm.height=G;const hx=hm.getContext("2d"),hi=hx.createImageData(G,G);
+function draw(){const asp=S.P.Ly/S.P.Lx;let Wd=640,Ht=640;if(asp>=1)Wd=Math.round(640/asp);else Ht=Math.round(640*asp);
+if(cv.width!=Wd||cv.height!=Ht){cv.width=Wd;cv.height=Ht;cv.style.width=asp>=1?(100/asp)+"%":"100%";cv.style.margin="0 auto"}
+const v=$("view").value;
+if(v=="disp"){const d=hi.data,th=2*PI*.5*performance.now()/1000,c=Math.cos(th),sn=Math.sin(th),inv=1/(S.ampMax||1);for(let k=0;k<G*G;k++){const u=Math.max(-1,Math.min(1,(S.R[k]*c-S.I[k]*sn)*inv)),a=Math.abs(u);d[k*4]=u>0?235-15*a:235-195*a;d[k*4+1]=235-165*a;d[k*4+2]=u>0?240-180*a:240-40*a;d[k*4+3]=255}hx.putImageData(hi,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(hm,0,0,Wd,Ht);cx.fillStyle="#222";cx.font="12px sans-serif";cx.fillText("slow motion (0.5 Hz view of a "+S.f.toFixed(0)+" Hz vibration); red up, blue down",8,Ht-8)}
+else if(v!="lab"){const d=hi.data;for(let k=0;k<G*G;k++){const t=Math.sqrt(S.A[k]);d[k*4]=255*Math.min(1,t*2);d[k*4+1]=Math.min(255,60+190*t);d[k*4+2]=Math.min(255,120+135*(1-t)*(t<.5?1:.4));d[k*4+3]=255}hx.putImageData(hi,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(hm,0,0,Wd,Ht)}
+else{const g=cx.createLinearGradient(0,0,Wd,Ht);g.addColorStop(0,"#8d96a3");g.addColorStop(.5,"#c3cad4");g.addColorStop(1,"#7b8591");cx.fillStyle=g;cx.fillRect(0,0,Wd,Ht)}
+if(v!="heat"&&S.part){const sb=SUBS[$("sub").value],sz=sb[1]*(Math.max(Wd,Ht)/640),p=S.part;if(v=="lab"){cx.fillStyle="rgba(0,0,0,.25)";for(let i=0;i<p.length;i+=2)cx.fillRect(p[i]*Wd+.8,p[i+1]*Ht+.8,sz,sz)}
+cx.fillStyle=sb[0];for(let i=0;i<p.length;i+=2)cx.fillRect(p[i]*Wd,p[i+1]*Ht,sz,sz)}
+cx.fillStyle="#f33";cx.beginPath();cx.arc($("ex").value*Wd,$("ey").value*Ht,4,0,7);cx.fill()}
+function graph(){if(!S.curve.length)return;const c=$("gr"),g=c.getContext("2d"),W=c.width,H=c.height,F=FN();let pk=0;for(const [f,r] of S.curve)pk=Math.max(pk,r*F);const top=Math.max(pk*1.3,1.5),lo=Math.log(top*1e-4),hi_=Math.log(top),X=f=>Math.log(f/20)/Math.log(S.fmax/20)*W,Y=v=>H-(Math.log(Math.max(v,top*1e-4))-lo)/(hi_-lo)*H;
+g.fillStyle="#0d1626";g.fillRect(0,0,W,H);g.strokeStyle="#38d0f0";g.beginPath();S.curve.forEach(([f,r],i)=>{const y=Y(r*F);i?g.lineTo(X(f),y):g.moveTo(X(f),y)});g.stroke();
+g.strokeStyle="#335";S.modes.forEach(m=>{const x=X(m.w/2/PI);g.beginPath();g.moveTo(x,H-8);g.lineTo(x,H);g.stroke()});
+g.setLineDash([4,4]);g.strokeStyle="#f0b060";g.beginPath();g.moveTo(0,Y(1));g.lineTo(W,Y(1));g.stroke();g.setLineDash([]);
+if(S.f<=S.fmax){g.strokeStyle="#f55";g.beginPath();g.moveTo(X(S.f),0);g.lineTo(X(S.f),H);g.stroke()}
+g.fillStyle="#8aa0c2";g.fillText("20 Hz",4,12);g.fillText(S.fmax.toFixed(0)+" Hz. RMS plate acceleration in g for the chosen force (log). Dashed line = 1 g",W-440,12)}
+$("gr").onclick=e=>{const r=e.target.getBoundingClientRect();setF(20*(S.fmax/20)**((e.clientX-r.left)/r.width))};
+/* ---- audio and controls ---- */
+let ac,osc,gn;
+function setF(f){f=Number(f);if(!fin(f))return;f=Math.min(20000,Math.max(20,f));S.f=f;$("fn").value=f.toFixed(2).replace(/\.?0+$/,"");$("fs").value=Math.log(f/20)/Math.log(1000);$("fd").textContent=f.toFixed(1)+" Hz";
+const n=Math.round(69+12*Math.log2(f/440)),nm=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][(n%12+12)%12]+(Math.floor(n/12)-1);$("nt").textContent="nearest note "+nm;
+if(osc)osc.frequency.setTargetAtTime(f,ac.currentTime,.03);field();graph()}
+function info(){if(!S.modes.length)return;const nat=S.modes.map(m=>m.w/2/PI);let k=0;nat.forEach((f,i)=>{if(Math.abs(f-S.f)<Math.abs(nat[k]-S.f))k=i});const d=S.f-nat[k],over=S.f>S.fcap;
+$("meas").innerHTML=`Drive: ${S.f.toFixed(1)} Hz<br>Nearest mode: #${k+1} at ${nat[k].toFixed(1)} Hz<br>Offset: ${d.toFixed(1)} Hz (${(100*d/nat[k]).toFixed(1)}%)<br>Peak plate acceleration: ${S.aMax.toFixed(2)} g (sand lifts above 1 g)<br>Peak displacement: ${(S.ampMax*1e6).toFixed(1)} µm<br>Highest computed mode: ${S.fcap.toFixed(0)} Hz${over?' <b style="color:#f0b060">(drive is above this limit, so no reliable pattern)</b>':""}<br>Plate drive: ${S.play?"ON (tone playing)":"OFF. Press Play tone to vibrate the plate"}`;
+const strong=Math.abs(d)/nat[k]<.03&&S.aMax>1&&!over;$("why").innerHTML=(strong?`At ${S.f.toFixed(1)} Hz the drive is close to mode #${k+1} (${nat[k].toFixed(1)} Hz). That mode dominates the response, so the plate bends into its standing-wave shape φ(x,y). Along nodal lines φ=0 the plate barely moves. Grains hop randomly wherever the plate accelerates faster than gravity, and stay put where it does not, so they end up on the quiet nodal regions.`:`At ${S.f.toFixed(1)} Hz the peak plate acceleration is only ${S.aMax.toFixed(2)} g in this model, so ${S.aMax<=1?"grains are not lifted and stay still":"only a weak pattern forms"}. This happens between resonances, or when the drive point sits on a node of the nearest mode. Press Snap, or use ◀ ▶, to jump to a strong resonance for the current drive point.`)+`<br><br><b>Equations</b>: D∇⁴w + ρh ∂²w/∂t² = p; D = Eh³/[12(1−ν²)]; modal response q̈ₙ + 2ζωₙq̇ₙ + ωₙ²qₙ = Fₙ. Time-averaged vibration energy ∝ |W|² = (Re W)² + (Im W)² from the steady-state modal sum Σ aₙφₙ; local acceleration = ω²|W|.`}
+$("play").onclick=async()=>{try{if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC){showErr("This browser does not support Web Audio.");return}ac=new AC();gn=ac.createGain();gn.gain.value=0;gn.connect(ac.destination)}
+if(ac.state==="suspended")await ac.resume();
+if(S.play){const o=osc;osc=null;S.play=false;gn.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>{try{o.stop();o.disconnect()}catch(e){}},150);$("play").textContent="Play tone"}
+else{const o=ac.createOscillator();o.type=$("wv").value;o.frequency.value=S.f;o.connect(gn);o.start();gn.gain.setTargetAtTime(+$("vol").value,ac.currentTime,.05);osc=o;S.play=true;$("play").textContent="Stop tone"}}catch(e){showErr("Audio error: "+e.message)}info()};
+$("wv").onchange=()=>{if(osc)osc.type=$("wv").value};$("vol").oninput=()=>{if(gn&&S.play)gn.gain.setTargetAtTime(+$("vol").value,ac.currentTime,.03)};
+$("sn").onclick=()=>{if(S.strong.length)setF(S.strong.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a))};$("nx").onclick=()=>{const c=S.strong.filter(f=>f>S.f*1.001);if(c.length)setF(Math.min(...c))};$("pv").onclick=()=>{const c=S.strong.filter(f=>f<S.f*.999);if(c.length)setF(Math.max(...c))};
+$("fn").onchange=()=>{const v=Number(String($("fn").value).replace(",","."));if(fin(v)&&String($("fn").value).trim()!=="")setF(v);else setF(S.f)};$("fs").oninput=()=>setF(20*1000**+$("fs").value);document.querySelectorAll("[data-f]").forEach(b=>{if(b.tagName=="BUTTON")b.onclick=()=>setF(+b.dataset.f)});
+$("sw").onclick=()=>{if(S.sweep){S.sweep=null;$("sw").textContent="Start sweep";return}const a=Number($("s0").value),b=Number($("s1").value),d=Number($("st").value);
+if(![a,b,d].every(fin)||a<20||b<20||a>20000||b>20000||d<1){showErr("Sweep needs start and end between 20 and 20000 Hz and a duration of at least 1 s.");return}
+showErr("");S.sweep={t0:performance.now(),a,b,d:d*1000};$("sw").textContent="Stop sweep"};
+function rebuildSoon(){$("stat").textContent="Solving…";setTimeout(()=>{rebuild();$("stat").textContent=""},20)}
+["bc","mat","W","L","H"].forEach(i=>$(i).onchange=rebuildSoon);$("z").oninput=()=>{$("zv").textContent=zeta().toExponential(1);couple()};
+$("ex").oninput=$("ey").oninput=$("str").oninput=couple;$("pn").oninput=seed;$("spd").oninput=()=>{$("spv").textContent=(+$("spd").value).toFixed(2)+"×"};$("spv").textContent=(+$("spd").value).toFixed(2)+"×";$("rst").onclick=seed;
+$("exp").onclick=()=>{const a=document.createElement("a");a.download="chladni.png";a.href=cv.toDataURL("image/png");a.click()};
+$("pre").onchange=()=>{const p=PRE[$("pre").value];if(!p)return;$("mat").value=p.mat;$("bc").value=p.bc;$("W").value=p.W;$("L").value=p.L;$("H").value=p.H;$("ex").value=p.ex||.3;$("ey").value=p.ey||.4;if(!rebuild())return;seed();setF(S.modes[p.mode].w/2/PI)};
+/* ---- self-test: simply supported square plate vs analytic f11 = (π/a²)·sqrt(D/ρh) ---- */
+function selfTest(){const m0=M;M=8;const P={E:200e9,rho:7850,nu:.3,h:.01,Lx:1,Ly:1,bc:"ss"},r=solve(P),f=r.modes[0].w/2/PI,fa=PI/1*Math.sqrt(r.D/(P.rho*P.h));M=m0;return`Solver check, simply supported square plate, fundamental mode: numerical ${f.toFixed(3)} Hz, analytic ${fa.toFixed(3)} Hz (error ${(100*Math.abs(f-fa)/fa).toExponential(1)}%).`}
+$("doc").innerHTML=selfTest()+`<br><b>Two separate systems</b>: (1) the tone you hear from your device speaker, and (2) a mathematical model of a plate driven at the same frequency. A phone or laptop speaker does not physically shake a metal plate; the plate here exists only in the calculation.<br><b>Calculated (scientific)</b>: natural frequencies and mode shapes (Kirchhoff–Love thin plate, Rayleigh–Ritz with beam-function products, generalized eigenproblem by Cholesky reduction and Jacobi rotations; basis size ${8} to ${12} by aspect ratio) and the steady-state forced response by modal superposition with modal damping ζ at your drive point.<br><b>Drive</b>: the excitation is a real force amplitude F in newtons at the drive point. Because the modes are mass-normalised in SI units, the displacement (µm) and acceleration (g) shown are computed values for that force, not scaled guesses. What is still assumed: the damping ratio ζ and the 1 g lift-off criterion.<br><b>Approximated (visual model)</b>: the pattern formation speed slider only scales animation time (how fast grains hop); it does not change where grains end up.  grains hop randomly with step size growing with local acceleration above a lift-off threshold (about 1 g, scaled by the substance preset), and stay still below it. This follows published random-walk descriptions of Chladni sand qualitatively but is not experimentally validated granular dynamics.<br><b>Damping</b>: default ζ = 0.01 approximates a sand-loaded plate; bare steel may be 0.001 to 0.002, which makes resonances far narrower.<br><b>Limits</b>: only the lowest 40 modes are computed; above the 40th mode's frequency nothing is drawn. Material values are representative. Black powder is only a dark visual preset. Center-supported plate: free edges with the centre point held fixed (rigid rotations about the support remain, as on a real plate; drive it near an edge, since the support point cannot move). Not included: circular, triangular and hexagonal plates, true 3D perspective view, Web Workers (solves take about 50 to 400 ms).`;
+document.querySelectorAll("label").forEach(l=>{const n=l.nextElementSibling;if(n&&n.id&&!l.htmlFor)l.htmlFor=n.id});
+[["pv","Previous strong resonance"],["sn","Snap to nearest strong resonance"],["nx","Next strong resonance"],["fs","Frequency slider"],["gr","Frequency response graph"],["cv","Chladni plate simulation"]].forEach(([i,t])=>$(i).setAttribute("aria-label",t));
+$("zv").textContent=zeta().toExponential(1);rebuild();seed();setF(S.modes[3].w/2/PI);
+(function loop(){if(S.sweep){const t=(performance.now()-S.sweep.t0)/S.sweep.d;if(t>=1){S.sweep=null;$("sw").textContent="Start sweep"}else setF(S.sweep.a*(S.sweep.b/S.sweep.a)**t)}
+step();draw();requestAnimationFrame(loop)})();
+</script></body></html>
